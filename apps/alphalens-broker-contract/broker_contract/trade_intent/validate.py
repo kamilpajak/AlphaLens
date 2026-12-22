@@ -168,6 +168,21 @@ def _numeric_fields(spec: TradeSpec) -> Iterator[tuple[str, float, dict[str, Any
         yield f"tp_tranches[{index}].r_multiple", tranche.r_multiple, where
 
 
+def _is_finite(value: float) -> bool:
+    """``math.isfinite`` narrowed to refuse a wide integer instead of raising.
+
+    JSON admits arbitrarily large integers; ``intent_from_jsonable`` carries
+    one through unchanged and ``math.isfinite(10**400)`` raises OverflowError
+    instead of answering. A magnitude wider than a float is no more usable as
+    a price than NaN, so it is refused as ``numeric_not_finite`` here rather
+    than escaping the last gate as a traceback (#1605).
+    """
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def _finiteness_violations(spec: TradeSpec) -> list[Violation]:
     """Refuse NaN / infinity BEFORE any rule compares against it.
 
@@ -185,7 +200,7 @@ def _finiteness_violations(spec: TradeSpec) -> list[Violation]:
             {"field": name, **where},
         )
         for name, value, where in _numeric_fields(spec)
-        if not math.isfinite(value)
+        if not _is_finite(value)
     ]
 
 
@@ -556,7 +571,7 @@ def _exit_violations(intent: TradeIntent) -> list[Violation]:
             where=where,
         )
         for field_name, value, where in _declared_numeric_fields(exit_spec)
-        if not math.isfinite(value)
+        if not _is_finite(value)
     ]
     if non_finite:
         return non_finite
