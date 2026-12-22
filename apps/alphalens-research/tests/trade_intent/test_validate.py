@@ -374,6 +374,42 @@ class NonFiniteNumbersTest(unittest.TestCase):
         self.assertEqual(details["field"], "entry_tiers[1].limit_price")
         self.assertEqual(details["tier_index"], 1)
 
+    def test_wide_int_stop_refuses(self) -> None:
+        self.assertEqual(self._refuses(disaster_stop=10**400), "numeric_not_finite")
+
+    def test_wide_int_tier_price_refuses(self) -> None:
+        tiers = (EntryTierSpec(limit_price=10**400, alloc_pct=100.0),)
+        self.assertEqual(self._refuses(entry_tiers=tiers), "numeric_not_finite")
+
+    def test_wide_int_size_refuses(self) -> None:
+        size = PickSize(notional_acct=10**400, currency="USD")
+        self.assertEqual(self._refuses(size=size), "numeric_not_finite")
+
+    def test_wide_int_exit_level_refuses(self) -> None:
+        intent = dataclasses.replace(
+            _intent(),
+            exit=ExitGeometrySpec(
+                initial_levels=InitialLevels(stop=10**400, tp=80.0)
+            ),
+        )
+        with self.assertRaises(IntentInvalidError) as ctx:
+            validate_intent(intent)
+        self.assertEqual(_reason_of(ctx.exception), "numeric_not_finite")
+
+    def test_a_wide_integer_document_decodes_and_refuses(self) -> None:
+        """Positive control: the codec carries 10**400 and the validator refuses it."""
+        raw = (
+            '{"intent_id":"X:2026-09-10:m","instrument":{"ticker":"X","mic":"XNYS"},'
+            '"spec":{"entry_tiers":[{"limit_price":72.5,"alloc_pct":100.0}],'
+            '"disaster_stop":1' + "0" * 400 + ',"tp_tranches":[],'
+            '"size":{"notional_acct":10.0,"currency":"USD"}},'
+            '"meta":{"armed_ts":"t","trade_date":"2026-09-10"}}'
+        )
+        decoded = intent_from_jsonable(json.loads(raw))
+        with self.assertRaises(IntentInvalidError) as ctx:
+            validate_intent(decoded)
+        self.assertEqual(_reason_of(ctx.exception), "numeric_not_finite")
+
     def test_a_nan_document_really_does_decode_first(self) -> None:
         """Positive control: without this the rule could be unreachable in practice."""
         raw = (
