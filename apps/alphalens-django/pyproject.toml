@@ -17,7 +17,7 @@ dependencies = [
     "psycopg[binary]>=3.3.4",
     "gunicorn>=26.0",
     "uvicorn[standard]>=0.49.0",
-    "pyarrow>=24.0",
+    "pyarrow>=26.0.1",
     "pandas>=2.3",
     # Floor is the first release without the advisory set published against
     # 2.13.0 (ten of them). Keep it above that range rather than relying on the
